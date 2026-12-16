@@ -1,4 +1,4 @@
-name: BECHIR NOTE - Premium UI test
+name: BECHIR NOTE - Premium UI v2 test
 on:
   push:
     branches: [note-premium-ui-test]
@@ -46,7 +46,8 @@ jobs:
       - name: Install local visual theme without changing data origin
         run: |
           mkdir -p android/app/src/main/assets
-          cp ui-test/note-premium.css android/app/src/main/assets/
+          cp ui-test/note-premium.css ui-test/note-appearance.js android/app/src/main/assets/
+          node --check ui-test/note-appearance.js
           cp icon-test/note-hd.webp android/app/src/main/assets/
           cp ui-test/MainActivity.java android/app/src/main/java/com/bechir/note/MainActivity.java
           grep -F 'https://gueddich46-lab.github.io/bechir-note/' android/app/src/main/java/com/bechir/note/MainActivity.java
@@ -57,11 +58,12 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           unzip -l "$APK" | grep note_brand
           unzip -l "$APK" | grep 'assets/note-premium.css'
+          unzip -l "$APK" | grep 'assets/note-appearance.js'
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > apk-badging.txt
           grep -E "^package:|^application:|^targetSdkVersion:" apk-badging.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BECHIR-NOTE-PREMIUM-UI-test
+          name: BECHIR-NOTE-PREMIUM-UI-v2-test
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

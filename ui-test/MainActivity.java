@@ -16,7 +16,10 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.TextView;
+import android.widget.FrameLayout;
+import android.view.View;
+import android.view.WindowManager;
+import android.graphics.Color;
 import android.view.Gravity;
 
 public class MainActivity extends Activity {
@@ -26,15 +29,28 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         web.setBackgroundColor(0xfff4f1fa);
-        web.setOnApplyWindowInsetsListener((view,insets)->{
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xff30204f);
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        getWindow().getDecorView().setSystemUiVisibility(Build.VERSION.SDK_INT >= 30 ? 0 : View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        root.setOnApplyWindowInsetsListener((view,insets)->{
+            int l,t,r,b;
             if(Build.VERSION.SDK_INT >= 30){
                 Insets safe=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                view.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                Insets ime=insets.getInsets(WindowInsets.Type.ime());
+                l=safe.left;t=safe.top;r=safe.right;b=Math.max(safe.bottom,ime.bottom);
             } else {
-                view.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+                l=insets.getSystemWindowInsetLeft();t=insets.getSystemWindowInsetTop();r=insets.getSystemWindowInsetRight();b=insets.getSystemWindowInsetBottom();
             }
+            view.setPadding(l,t,r,b);
             return insets;
         });
+        root.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -52,7 +68,8 @@ public class MainActivity extends Activity {
                     String icon="data:image/webp;base64,"+Base64.encodeToString(readAsset("note-hd.webp"),Base64.NO_WRAP);
                     css=css.replace("__NOTE_ICON__",icon);
                     String js="(function(){var s=document.getElementById('bechir-premium-ui');if(!s){s=document.createElement('style');s.id='bechir-premium-ui';document.head.appendChild(s);}s.textContent="+JSONObject.quote(css)+";})();";
-                    view.evaluateJavascript(js,null);
+                    String appearance=new String(readAsset("note-appearance.js"), StandardCharsets.UTF_8);
+                    view.evaluateJavascript(js+"\n"+appearance,null);
                 } catch (Exception e) { android.util.Log.w("BechirNote","Optional visual theme could not load",e); }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest req) {
@@ -62,7 +79,8 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        setContentView(root);
+        root.requestApplyInsets();
         web.loadUrl(url);
     }
     private byte[] readAsset(String name) throws java.io.IOException {

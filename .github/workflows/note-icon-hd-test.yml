@@ -1,0 +1,59 @@
+name: BECHIR NOTE - HD icon test
+on:
+  push:
+    branches: [note-icon-hd-test]
+    paths:
+      - 'icon-test/**'
+      - '.github/workflows/note-icon-hd-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Install approved HD launcher artwork
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil, xml.etree.ElementTree as ET
+          root = Path('android/app/src/main')
+          res = root / 'res'
+          def target(path):
+              p = res / path
+              p.parent.mkdir(parents=True, exist_ok=True)
+              return p
+          shutil.copyfile('icon-test/note-hd.webp', target('mipmap-nodpi/note_brand_hd.webp'))
+          shutil.copyfile('icon-test/note-adaptive.webp', target('drawable-nodpi/note_brand_adaptive.webp'))
+          target('mipmap-anydpi-v26/note_brand_hd.xml').write_text('<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/note_brand_adaptive"/><foreground android:drawable="@android:color/transparent"/></adaptive-icon>')
+          path = root / 'AndroidManifest.xml'
+          original = path.read_text()
+          assert 'android:icon="@drawable/store_launcher"' in original
+          path.write_text(original.replace('android:icon="@drawable/store_launcher"', 'android:icon="@mipmap/note_brand_hd" android:roundIcon="@mipmap/note_brand_hd"'))
+          ET.parse(path)
+          PY
+      - name: Build APK
+        run: gradle -p android assembleDebug --no-daemon --stacktrace --console=plain
+      - name: Verify packaged icon and signature
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$APK" | grep note_brand
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > apk-badging.txt
+          grep -E "^package:|^application:|^targetSdkVersion:" apk-badging.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BECHIR-NOTE-HD-icon-test
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
